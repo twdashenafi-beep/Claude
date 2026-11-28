@@ -18,7 +18,7 @@
 
 import CryptoJS from 'crypto-js';
 import {
-  validateProposal, keyOf, NEW_TASK, STATUS_SUGGESTION, PENDING, ACCEPTED, DISMISSED,
+  validateProposal, keyOf, deviceWord, NEW_TASK, STATUS_SUGGESTION, PENDING, ACCEPTED, DISMISSED,
 } from './agentInbox.js';
 
 const STATUSES = [PENDING, ACCEPTED, DISMISSED];
@@ -87,6 +87,7 @@ export function cleanSuggestion(raw) {
     decidedAt,
     file: typeof raw.file === 'string' ? raw.file.slice(0, 150) : '',
     taskId: raw.status === ACCEPTED && typeof raw.taskId === 'string' ? raw.taskId.slice(0, 120) : null,
+    decidedOn: raw.status === PENDING ? '' : deviceWord(raw.decidedOn),
   };
 }
 
@@ -149,7 +150,9 @@ export function mergeSuggestions({ local, remoteRows, decryptRow, rowId }) {
     const winner = stands(mine, theirs);
     if (winner === theirs && !same(mine, theirs)) {
       // The words stay as this device first read them; only the decision moves.
-      merged.set(key, { ...mine, status: theirs.status, decidedAt: theirs.decidedAt, taskId: theirs.taskId });
+      merged.set(key, {
+        ...mine, status: theirs.status, decidedAt: theirs.decidedAt, taskId: theirs.taskId, decidedOn: theirs.decidedOn,
+      });
       changed = true;
     } else if (winner === mine && !same(mine, theirs)) {
       pushKeys.push(key);

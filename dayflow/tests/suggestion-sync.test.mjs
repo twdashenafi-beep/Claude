@@ -76,6 +76,24 @@ const find = (list, id) => list.find(s => s.key === k(id));
   ok('a stale waiting copy does not bring a decided one back', find(stale.suggestions, 'a').status === 'accepted');
 }
 
+// ── Where a decision was made ──
+{
+  const mac = collected('a');
+  const onPhone = markAccepted(mac, k('a'), { taskId: 'agent_x', now: at('2026-11-27T09:00:00Z'), on: 'iPhone' });
+  ok('a decision records the device it was made on', find(onPhone.suggestions, 'a').decidedOn === 'iPhone');
+  const down = merge(mac.suggestions, rowsOf(onPhone.suggestions));
+  ok('and that travels with the decision', find(down.suggestions, 'a').decidedOn === 'iPhone');
+  ok('a dismissal records it too', find(markDismissed(mac, k('a'), { on: 'Mac' }).suggestions, 'a').decidedOn === 'Mac');
+  ok('only a known kind of device is kept: anything else is dropped, not shown',
+    find(markAccepted(mac, k('a'), { on: '<b>Mac</b>' }).suggestions, 'a').decidedOn === ''
+      && cleanSuggestion({ ...find(onPhone.suggestions, 'a'), decidedOn: 'the Mac of somebody else' }).decidedOn === '');
+  ok('a waiting suggestion cannot claim to have been decided anywhere',
+    cleanSuggestion({ ...mac.suggestions[0], decidedOn: 'Mac' }).decidedOn === '');
+  ok('a decision from before this was recorded still merges',
+    (() => { const old = { ...find(onPhone.suggestions, 'a') }; delete old.decidedOn;
+      return find(merge(mac.suggestions, rowsOf([old])).suggestions, 'a').status === 'accepted'; })());
+}
+
 // ── Two decisions ──
 {
   const mac = collected('a');
@@ -100,7 +118,7 @@ const find = (list, id) => list.find(s => s.key === k(id));
   const good = collected('a').suggestions[0];
   const row = raw => [{ id: rowId(raw.key || k('a')), ciphertext: encrypt(JSON.stringify(raw), KEY), updatedAt: '2026-11-27T08:00:00Z' }];
 
-  ok('a well-formed suggestion survives the check unchanged', JSON.stringify(cleanSuggestion(good)) === JSON.stringify(good));
+  ok('a well-formed suggestion survives the check unchanged', JSON.stringify(cleanSuggestion(good)) === JSON.stringify({ ...good, decidedOn: '' }));
   ok('an unknown status is refused', cleanSuggestion({ ...good, status: 'done' }) === null);
   ok('a decided one without a date is refused', cleanSuggestion({ ...good, status: 'accepted', decidedAt: null }) === null);
   ok('a link that is not https is refused', cleanSuggestion({ ...good, sourceUrl: 'javascript:alert(1)' }) === null);

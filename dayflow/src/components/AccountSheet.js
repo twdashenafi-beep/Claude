@@ -26,11 +26,12 @@ import { decryptTask } from '../services/encryption';
 import { isTask } from '../services/projects';
 import { useAgentInbox } from '../context/AgentInboxContext';
 import {
-  summarise, deviceLines, bytesOf, dictationLine, calendarLine, buildLine, syncLine, listeningLine, suggestionsLine,
+  summarise, deviceLines, bytesOf, dictationLine, calendarLine, buildLine, syncLine, listeningLine, suggestionsLine, databaseLine,
 } from '../services/deviceReport';
 import { buildInfo } from '../services/build';
 import { openingLine } from '../services/opening';
 import { speechSource, speechPermission } from '../services/speech';
+import { syncAddress } from '../services/supabase';
 import { calendarReading } from '../services/calendarFeed';
 import { canRemember, rememberedFor, remember, forget } from '../services/remember';
 
@@ -226,6 +227,7 @@ export default function AccountSheet({
       const dictation = [dictationLine(speechSource()), listeningLine(await speechPermission())]
         .filter(Boolean).join(' ');
       const diary = calendarLine(calendarReading());
+      const database = databaseLine(syncAddress());
       const sync = syncLine(syncState, syncFault);
       const proposed = suggestionsLine({
         sharing: inbox.sharing, shareFault: inbox.shareFault,
@@ -235,6 +237,7 @@ export default function AccountSheet({
         ...deviceLines(summary),
         ...(dictation ? [dictation] : []),
         ...(diary ? [diary] : []),
+        ...(database ? [database] : []),
         ...(sync ? [sync] : []),
         ...(proposed ? [proposed] : []),
         ...(opened ? [opened] : []),

@@ -111,6 +111,8 @@ other devices:
 - A decision on one device is the decision on all of them. If two devices
   disagree, a decision beats waiting, and the earlier of two decisions stands.
 - Accepting on two devices at once makes one task, not two.
+- Each decision records the kind of device it was made on (Mac, iPhone, iPad,
+  browser), shown under **Suggested › decided** on every device.
 - A device re-checks every suggestion it receives, field by field, as the Mac
   checked the file.
 - The Mac has to run for a new proposal to be collected. A proposal written

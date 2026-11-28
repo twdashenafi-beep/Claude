@@ -1,6 +1,7 @@
 import React, {
   createContext, useCallback, useContext, useEffect, useMemo, useRef, useState,
 } from 'react';
+import { Platform } from 'react-native';
 import Store from '../services/store';
 import { encrypt, decrypt } from '../services/encryption';
 import { useTasks } from './TaskContext';
@@ -42,6 +43,14 @@ export function desktopInbox() {
   } catch {
     return null;
   }
+}
+
+// What this device is called on the record of a decision made here.
+function thisDevice(bridge) {
+  if (bridge) return 'Mac';
+  if (Platform.OS === 'ios') return Platform.isPad ? 'iPad' : 'iPhone';
+  if (Platform.OS === 'android') return 'Android';
+  return 'browser';
 }
 
 const AgentInboxContext = createContext(null);
@@ -262,24 +271,24 @@ export function AgentInboxProvider({ encryptionKey, synced = false, children }) 
       // so two devices accepting out of touch make one task between them.
       const task = agentTask(tasksRef.current, s.agent, s.id)
         || addTask({ ...taskDataFor(s), id: taskIdFor(key, encryptionKey) });
-      await commit(markAccepted(stateRef.current, key, { taskId: task ? task.id : null }));
+      await commit(markAccepted(stateRef.current, key, { taskId: task ? task.id : null, on: thisDevice(bridge) }));
       return { ok: true };
     }
     if (s.type === STATUS_SUGGESTION) {
       const change = statusChangeFor(s, tasksRef.current);
       if (change.error) return { error: change.error };
       if (!change.already) toggleTask(change.taskId);
-      await commit(markAccepted(stateRef.current, key, { taskId: change.taskId }));
+      await commit(markAccepted(stateRef.current, key, { taskId: change.taskId, on: thisDevice(bridge) }));
       return { ok: true };
     }
     return { error: 'Unknown suggestion.' };
-  }, [addTask, toggleTask, commit, encryptionKey]);
+  }, [addTask, toggleTask, commit, encryptionKey, bridge]);
 
   const dismiss = useCallback(async key => {
     const s = findSuggestion(stateRef.current, key);
     if (!s || s.status !== PENDING) return;
-    await commit(markDismissed(stateRef.current, key));
-  }, [commit]);
+    await commit(markDismissed(stateRef.current, key, { on: thisDevice(bridge) }));
+  }, [commit, bridge]);
 
   // ── The export ────────────────────────────────────────────────────────────
   const setExportOn = useCallback(on => {

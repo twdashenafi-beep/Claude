@@ -334,14 +334,26 @@ function decide(state, key, patch) {
   };
 }
 
-export function markAccepted(state, key, { taskId = null, now = new Date() } = {}) {
-  return decide(state, key, { status: ACCEPTED, decidedAt: now.toISOString(), taskId });
+// The kinds of device a decision can be made on. A short fixed list, not free
+// text: the word travels to the person's other devices and is shown there, and
+// nothing that travels is shown unless it is one of these.
+export const DEVICES = ['Mac', 'iPhone', 'iPad', 'Android', 'browser'];
+
+export function deviceWord(value) {
+  return DEVICES.includes(value) ? value : '';
+}
+
+// `on` records where the tap was made. Two proposals once showed as accepted
+// within the minute they arrived, and nothing could say which device had done
+// it; the decision now carries that with it.
+export function markAccepted(state, key, { taskId = null, now = new Date(), on = '' } = {}) {
+  return decide(state, key, { status: ACCEPTED, decidedAt: now.toISOString(), taskId, decidedOn: deviceWord(on) });
 }
 
 // Kept, not removed: a dismissed proposal is still a record of what was
 // proposed, and still how a duplicate of it is recognised.
-export function markDismissed(state, key, { now = new Date() } = {}) {
-  return decide(state, key, { status: DISMISSED, decidedAt: now.toISOString() });
+export function markDismissed(state, key, { now = new Date(), on = '' } = {}) {
+  return decide(state, key, { status: DISMISSED, decidedAt: now.toISOString(), decidedOn: deviceWord(on) });
 }
 
 // The words a task row shows for a task that came from an agent.

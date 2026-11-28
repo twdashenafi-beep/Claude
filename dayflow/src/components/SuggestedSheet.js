@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Linking } from 'react-native';
-import { safeLink, NEW_TASK, PENDING } from '../services/agentInbox';
+import { safeLink, deviceWord, NEW_TASK, PENDING } from '../services/agentInbox';
 import { COLORS, SANS, SERIF, typeSize } from '../utils/theme';
 
 // Tasks other programs have proposed, waiting for a yes or a no.
@@ -166,7 +166,9 @@ export default function SuggestedSheet({ inbox, tasks }) {
           <Text style={s.decidedTitle} numberOfLines={2}>
             {item.type === NEW_TASK ? item.title : `Status change for ${titleOf(item.targetId) || item.targetId}`}
           </Text>
-          <Text style={s.meta}>{`${item.status}  ·  from ${item.agent}  ·  ${item.deal}  ·  ${when(item.decidedAt)}`}</Text>
+          <Text style={s.meta}>
+            {`${item.status}${item.decidedOn ? ` on ${deviceWord(item.decidedOn) || 'another device'}` : ''}  ·  from ${item.agent}  ·  ${item.deal}  ·  ${when(item.decidedAt)}`}
+          </Text>
         </View>
       )) : null}
 

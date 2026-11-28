@@ -222,6 +222,13 @@ text = await body(mac);
 ok('the Mac learns of both decisions', /Suggested 1/.test(text) && /2 decided/.test(text), text.slice(0, 300));
 ok('what was decided elsewhere is no longer offered', !/Accept\b[\s\S]*refinery/.test(text) && (await mac.getByLabel('Accept: call the refinery about Q1 volumes').count()) === 0);
 
+await mac.getByText('Show', { exact: true }).click();
+await mac.waitForTimeout(300);
+text = await body(mac);
+ok('and says they were made on another device, by name', /accepted on browser/.test(text) && /dismissed on browser/.test(text), text.slice(0, 600));
+await mac.getByText('Fold away', { exact: true }).click();
+await mac.waitForTimeout(300);
+
 await mac.getByText('Everything', { exact: true }).click();
 // The task itself travels by the ordinary task sync, which without Realtime
 // (there is none here) polls every twenty seconds.
@@ -237,6 +244,10 @@ await openSuggested(phone);
 await checkNow(phone);
 text = await body(phone);
 ok('a decision on the Mac clears it on the phone', /Nothing waiting/.test(text) && /3 decided/.test(text), text.slice(0, 300));
+await phone.getByText('Show', { exact: true }).click();
+await phone.waitForTimeout(300);
+text = await body(phone);
+ok('and the phone says that one was accepted on the Mac', /accepted on Mac/.test(text), text.slice(0, 600));
 
 await phone.getByText('Everything', { exact: true }).click();
 await phone.getByText('Send the signed term sheet').first().waitFor({ timeout: 30000 }).catch(() => {});

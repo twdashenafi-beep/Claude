@@ -68,6 +68,13 @@ export function getSupabase() {
   return client;
 }
 
+// Which project this device is connected to, for showing to the person whose
+// device it is. The address is not a secret: it is in every request the app
+// makes, and in the bundle of any build that ships already connected.
+export function syncAddress() {
+  return activeConfig ? activeConfig.url : '';
+}
+
 export function isSyncConfigured() {
   return client !== null;
 }

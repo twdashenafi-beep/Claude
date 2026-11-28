@@ -201,6 +201,24 @@ export function listeningLine(permission) {
   return LISTENING[permission] || '';
 }
 
+// Which sync database this device is connected to.
+//
+// Two devices were once believed to be on different databases, then believed
+// to be on the same one, and settling it took a day of comparing row counts —
+// because nothing on either device would say. The host is what tells them
+// apart, and it is the name the Supabase dashboard shows.
+export function databaseLine(address) {
+  const said = String(address || '').trim();
+  if (!said) return '';
+  let host = '';
+  try {
+    host = new URL(said).host;
+  } catch {
+    host = '';
+  }
+  return host ? `Syncing with ${host}` : `Syncing with an address this device cannot read — “${said.slice(0, 60)}”`;
+}
+
 // Whether agent suggestions reach this device, said where the rest of what
 // this device holds is said.
 //

@@ -9,7 +9,7 @@
 
 import {
   bytesOf, sizeWords, notesIn, summarise, deviceLines, dictationLine, calendarLine,
-  buildLine, syncLine, listeningLine, speechTrouble, MAC_DICTATION_HINT, suggestionsLine,
+  buildLine, syncLine, listeningLine, speechTrouble, MAC_DICTATION_HINT, suggestionsLine, databaseLine,
 } from '../src/services/deviceReport.js';
 
 let pass = 0, fail = 0;
@@ -298,6 +298,17 @@ ok('and whitespace is nothing too', calendarLine('   ') === '');
   ok('a phone with sync off says nothing, as sync already has', line('off') === '');
   ok('a Mac with sync off says they stay on it', /kept on this Mac/.test(line('off', { collector: true })));
   ok('nothing at all is not an error', suggestionsLine() === '');
+}
+
+// ── Which sync database ──
+//
+// Nothing on a device said which database it was on, and working out whether
+// two devices shared one took a day.
+{
+  ok('the database is named by its host', databaseLine('https://abcdefghijklmnop.supabase.co') === 'Syncing with abcdefghijklmnop.supabase.co');
+  ok('a path or a trailing slash does not change the name', databaseLine('https://abcdefghijklmnop.supabase.co/rest/v1/') === 'Syncing with abcdefghijklmnop.supabase.co');
+  ok('no sync says nothing', databaseLine('') === '' && databaseLine() === '' && databaseLine(null) === '');
+  ok('an address that cannot be read is quoted, not hidden', /cannot read/.test(databaseLine('not a url')) && databaseLine('not a url').includes('“not a url”'));
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);
