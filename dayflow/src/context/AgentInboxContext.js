@@ -1,6 +1,7 @@
 import React, {
   createContext, useCallback, useContext, useEffect, useMemo, useRef, useState,
 } from 'react';
+import { AppState, Platform } from 'react-native';
 import Store from '../services/store';
 import { encrypt, decrypt } from '../services/encryption';
 import { useTasks } from './TaskContext';
@@ -11,14 +12,17 @@ import {
 } from '../services/agentInbox';
 import { mergeSuggestions, rowIdFor, taskIdFor } from '../services/suggestionSync';
 import { pullSuggestions, pushSuggestions, watchSuggestions } from '../services/sync';
+import { phoneInbox } from '../services/phoneInbox';
 
 // The agent inbox, wired to the app.
 //
-// Only the Mac app can reach the folder — its window is given a small bridge
-// (desktop/preload.js) and nothing else is. So the Mac collects, and a device
-// with sync on is shown what the Mac collected: each suggestion travels as an
+// Two kinds of device can reach the folder agents write to. The Mac app's
+// window is given a small bridge to it (desktop/preload.js). An iPhone is given
+// it by the person, once, through the Files app (modules/dayflow-inbox) —
+// added after a Mac left shut for four days meant four days of proposals that
+// no device showed. Whichever collects, a device with sync on is shown it: each suggestion travels as an
 // encrypted row in a table of its own (services/suggestionSync.js). A device
-// with neither a bridge nor sync is inert: no tab, no polling.
+// with neither a folder nor sync is inert: no tab, no polling.
 //
 // Suggestions are kept apart from the task list, under their own key and in
 // their own table, encrypted with the same key as the tasks. Apart because a
@@ -44,18 +48,29 @@ export function desktopInbox() {
   }
 }
 
+// What this device is called on the record of a decision made here.
+function thisDevice(desktop) {
+  if (desktop) return 'Mac';
+  if (Platform.OS === 'ios') return Platform.isPad ? 'iPad' : 'iPhone';
+  if (Platform.OS === 'android') return 'Android';
+  return 'browser';
+}
+
 const AgentInboxContext = createContext(null);
 
 const INERT = {
-  available: false, collector: false, folder: null, suggestions: [], pending: [], lastCheck: null,
+  available: false, collector: false, onMac: false, canChoose: false, folder: null, suggestions: [], pending: [], lastCheck: null,
   sharing: 'off', shareFault: '', lastShared: null,
   exportOn: false, lastExport: null,
   accept: async () => ({ error: 'unavailable' }), dismiss: async () => {},
   checkNow: async () => {}, setExportOn: () => {},
+  chooseFolder: async () => ({ ok: false, error: 'unavailable' }), forgetFolder: async () => {},
 };
 
 export function AgentInboxProvider({ encryptionKey, synced = false, children }) {
-  const bridge = useMemo(desktopInbox, []);
+  const desktop = useMemo(desktopInbox, []);
+  const phone = useMemo(phoneInbox, []);
+  const bridge = desktop || phone;
   const active = !!bridge || synced;
   const { tasks, archived, projects, addTask, toggleTask } = useTasks();
 
@@ -196,10 +211,14 @@ export function AgentInboxProvider({ encryptionKey, synced = false, children }) 
     if (!bridge || !loaded || checking.current) return;
     checking.current = true;
     const summary = { at: new Date().toISOString(), files: 0, added: 0, duplicates: 0, rejected: 0, error: '' };
+    let quiet = false;
     try {
       const status = await bridge.status();
       setFolder(status && status.available ? status.folder : null);
       if (!status || !status.available) {
+        // On a phone that has never been given the folder this is the ordinary
+        // state, not a fault, and is not reported as a failed check.
+        if (!desktop) { quiet = true; return; }
         summary.error = 'No DayFlow folder chosen. In the Mac menu: File › Choose Agent Inbox Folder…';
         return;
       }
@@ -233,16 +252,40 @@ export function AgentInboxProvider({ encryptionKey, synced = false, children }) 
       summary.error = String(err && err.message ? err.message : err).slice(0, 200);
     } finally {
       checking.current = false;
-      setLastCheck(summary);
+      if (!quiet) setLastCheck(summary);
     }
-  }, [bridge, loaded, commit]);
+  }, [bridge, desktop, loaded, commit]);
 
   useEffect(() => {
     if (!bridge || !loaded) return undefined;
     checkFolder();
     const timer = setInterval(checkFolder, CHECK_EVERY_MS);
-    return () => clearInterval(timer);
+    // A phone's timers stop when the app is put away, so a fifteen-minute
+    // interval there is mostly a fifteen-minute interval that never fires.
+    // Coming back to the front is the moment a person is about to look.
+    const front = AppState.addEventListener('change', now => { if (now === 'active') checkFolder(); });
+    return () => {
+      clearInterval(timer);
+      if (front && typeof front.remove === 'function') front.remove();
+    };
   }, [bridge, loaded, checkFolder]);
+
+  // Giving this phone the folder, and taking it back. The picker is iOS's own;
+  // what comes back is said as it is, because a file provider that will not
+  // hand over a folder looks, from the outside, like a button that did nothing.
+  const chooseFolder = useCallback(async () => {
+    if (!phone) return { ok: false, error: 'This device cannot be given a folder.' };
+    const result = await phone.choose();
+    if (result && result.ok) await checkFolder();
+    return result || { ok: false, error: 'The folder picker gave no answer.' };
+  }, [phone, checkFolder]);
+
+  const forgetFolder = useCallback(async () => {
+    if (!phone) return;
+    await phone.forget();
+    setFolder(null);
+    setLastCheck(null);
+  }, [phone]);
 
   // What the button does: on the Mac, look in the folder; everywhere, ask the
   // other devices what they have.
@@ -262,24 +305,24 @@ export function AgentInboxProvider({ encryptionKey, synced = false, children }) 
       // so two devices accepting out of touch make one task between them.
       const task = agentTask(tasksRef.current, s.agent, s.id)
         || addTask({ ...taskDataFor(s), id: taskIdFor(key, encryptionKey) });
-      await commit(markAccepted(stateRef.current, key, { taskId: task ? task.id : null }));
+      await commit(markAccepted(stateRef.current, key, { taskId: task ? task.id : null, on: thisDevice(desktop) }));
       return { ok: true };
     }
     if (s.type === STATUS_SUGGESTION) {
       const change = statusChangeFor(s, tasksRef.current);
       if (change.error) return { error: change.error };
       if (!change.already) toggleTask(change.taskId);
-      await commit(markAccepted(stateRef.current, key, { taskId: change.taskId }));
+      await commit(markAccepted(stateRef.current, key, { taskId: change.taskId, on: thisDevice(desktop) }));
       return { ok: true };
     }
     return { error: 'Unknown suggestion.' };
-  }, [addTask, toggleTask, commit, encryptionKey]);
+  }, [addTask, toggleTask, commit, encryptionKey, desktop]);
 
   const dismiss = useCallback(async key => {
     const s = findSuggestion(stateRef.current, key);
     if (!s || s.status !== PENDING) return;
-    await commit(markDismissed(stateRef.current, key));
-  }, [commit]);
+    await commit(markDismissed(stateRef.current, key, { on: thisDevice(desktop) }));
+  }, [commit, desktop]);
 
   // ── The export ────────────────────────────────────────────────────────────
   const setExportOn = useCallback(on => {
@@ -288,32 +331,36 @@ export function AgentInboxProvider({ encryptionKey, synced = false, children }) 
   }, []);
 
   useEffect(() => {
-    if (!bridge || !loaded || !exportOn || !folder) return undefined;
+    if (!desktop || !loaded || !exportOn || !folder) return undefined;
     const timer = setTimeout(async () => {
       try {
         const text = JSON.stringify(
           buildAgentExport({ tasks: [...tasks, ...archived], projects, state }), null, 2);
-        const result = await bridge.writeExport(text);
+        const result = await desktop.writeExport(text);
         setLastExport({ at: new Date().toISOString(), error: result && result.ok ? '' : (result && result.error) || 'failed' });
       } catch (err) {
         setLastExport({ at: new Date().toISOString(), error: String(err && err.message ? err.message : err) });
       }
     }, EXPORT_DELAY_MS);
     return () => clearTimeout(timer);
-  }, [bridge, loaded, exportOn, folder, tasks, archived, projects, state]);
+  }, [desktop, loaded, exportOn, folder, tasks, archived, projects, state]);
 
   // The tab is shown where there is something behind it: on the Mac always,
   // and elsewhere once sharing has worked or there is something to show. A
   // phone whose sync database has no suggestions table has no tab, and is told
   // nothing it cannot act on.
-  const available = !!bridge || sharing === 'ok' || state.suggestions.length > 0;
+  // Collecting here means reading the folder itself: always on the Mac, and on
+  // a phone once it has been given one.
+  const collector = !!desktop || (!!phone && !!folder);
+  const available = collector || sharing === 'ok' || state.suggestions.length > 0;
 
   const value = useMemo(() => (active ? {
-    available, collector: !!bridge, folder, suggestions: state.suggestions, pending: pendingOf(state),
+    available, collector, onMac: !!desktop, canChoose: !!phone, folder,
+    suggestions: state.suggestions, pending: pendingOf(state),
     lastCheck, sharing, shareFault, lastShared,
-    exportOn, lastExport, accept, dismiss, checkNow, setExportOn,
-  } : INERT), [active, available, bridge, folder, state, lastCheck, sharing, shareFault, lastShared,
-    exportOn, lastExport, accept, dismiss, checkNow, setExportOn]);
+    exportOn, lastExport, accept, dismiss, checkNow, setExportOn, chooseFolder, forgetFolder,
+  } : INERT), [active, available, collector, desktop, phone, folder, state, lastCheck, sharing, shareFault, lastShared,
+    exportOn, lastExport, accept, dismiss, checkNow, setExportOn, chooseFolder, forgetFolder]);
 
   return <AgentInboxContext.Provider value={value}>{children}</AgentInboxContext.Provider>;
 }

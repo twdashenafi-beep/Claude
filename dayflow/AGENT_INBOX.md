@@ -3,9 +3,10 @@
 Other programs can propose tasks to DayFlow. Nothing they propose reaches your
 task list until you accept it.
 
-Proposals are collected by the **Mac app only**, through a folder in your own
-Google Drive that Google Drive for desktop keeps on the Mac. DayFlow does not
-sign in to Google, and there is no key or password anywhere in this.
+Proposals are collected from a folder in your own Google Drive: by the **Mac
+app**, through Google Drive for desktop, and by the **iPhone app** once you
+have chosen that folder in Files. DayFlow does not sign in to Google, and there
+is no key or password anywhere in this.
 
 With sync on, the Mac passes what it collects to your other devices, so a
 phone shows the same **Suggested** list and can accept or dismiss from it. See
@@ -111,10 +112,28 @@ other devices:
 - A decision on one device is the decision on all of them. If two devices
   disagree, a decision beats waiting, and the earlier of two decisions stands.
 - Accepting on two devices at once makes one task, not two.
+- Each decision records the kind of device it was made on (Mac, iPhone, iPad,
+  browser), shown under **Suggested › decided** on every device.
 - A device re-checks every suggestion it receives, field by field, as the Mac
   checked the file.
-- The Mac has to run for a new proposal to be collected. A proposal written
-  while the Mac app is closed reaches a phone after the Mac next opens.
+- A proposal is collected by whichever device reads the folder first: the Mac
+  app, or an iPhone that has been given the folder (below). Whichever it is
+  moves the file to `processed/`, and the other devices are told through sync.
+
+## Collecting on an iPhone, without a Mac
+
+On the iPhone: **Account › Agent inbox**, or **Projects › Suggested › Choose
+folder**, then pick **Google Drive › DayFlow** in the Files picker. Google's
+Drive app must be installed and signed in on the phone.
+
+iOS then lets DayFlow open that one folder and nothing else. The phone checks it
+when DayFlow is opened or brought back to the front, and when you tap **Check
+now**. The same checks apply as on the Mac, and nothing becomes a task without a
+tap. **Stop** takes the folder back.
+
+If the picker will not hand over the folder, the page says so in iOS's own
+words. Some file providers do not allow folders to be chosen this way; then the
+Mac remains the collector.
 
 **The table has to be added once.** A sync database set up before this feature
 does not have it. Run `supabase/schema.sql` again in the Supabase SQL editor;
