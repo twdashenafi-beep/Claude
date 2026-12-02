@@ -66,6 +66,7 @@ export default function AccountSheet({
   onImport, onCalendar, onClose, onLock, onDeleted,
 }) {
   const inbox = useAgentInbox();
+  const [inboxSaid, setInboxSaid] = useState('');
   const [view, setView] = useState('menu'); // menu | password | code | delete
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -231,7 +232,7 @@ export default function AccountSheet({
       const sync = syncLine(syncState, syncFault);
       const proposed = suggestionsLine({
         sharing: inbox.sharing, shareFault: inbox.shareFault,
-        collector: inbox.collector, count: inbox.suggestions.length,
+        collector: inbox.collector, count: inbox.suggestions.length, onMac: inbox.onMac,
       });
       setHeld([
         ...deviceLines(summary),
@@ -600,6 +601,24 @@ export default function AccountSheet({
                   pulls its own rows back and looks for anything readable in
                   them, which is the check that otherwise means a desk, a
                   dashboard and a column of base64 — so in practice never. */}
+              {/* The way in for a phone that has no Suggested tab yet: the tab
+                  appears once there is something behind it, and on a phone
+                  with no sync that is only after a folder has been chosen. */}
+              {inbox.canChoose ? (
+                <Row
+                  label="Agent inbox"
+                  detail={inboxSaid || (inbox.folder
+                    ? `Collecting from “${inbox.folder}” in Files — tap to stop`
+                    : 'Collect proposed tasks from the DayFlow folder in Files')}
+                  onPress={async () => {
+                    if (inbox.folder) { await inbox.forgetFolder(); setInboxSaid(''); return; }
+                    const result = await inbox.chooseFolder();
+                    if (result && result.ok) setInboxSaid('');
+                    else if (result && result.cancelled) setInboxSaid('');
+                    else setInboxSaid(`That folder could not be used: ${(result && result.error) || 'no reason given'}`);
+                  }}
+                />
+              ) : null}
               {email ? (
                 <Row
                   label="Encryption"

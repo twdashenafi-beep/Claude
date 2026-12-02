@@ -29,7 +29,9 @@ export function sharingLine(inbox) {
     return 'Not shared with your other devices: your sync database has no agent_suggestions table yet. Run supabase/schema.sql in it once.';
   }
   if (inbox.sharing === 'error') return `Sharing with your other devices failed: ${inbox.shareFault}`;
-  if (inbox.sharing === 'off' && inbox.collector) return 'Sync is off, so these stay on this Mac.';
+  if (inbox.sharing === 'off' && inbox.collector) {
+    return inbox.onMac ? 'Sync is off, so these stay on this Mac.' : 'Sync is off, so these stay on this iPhone.';
+  }
   return '';
 }
 
@@ -110,19 +112,32 @@ export default function SuggestedSheet({ inbox, tasks }) {
   const decided = inbox.suggestions.filter(x => x.status !== PENDING).slice().reverse();
   const check = inbox.lastCheck;
 
+  // What choosing a folder came to, kept on screen. A file provider that will
+  // not hand over a folder gives no other sign that anything was tried.
+  const [chosen, setChosen] = useState('');
+  const choose = async () => {
+    setChosen('');
+    const result = await inbox.chooseFolder();
+    if (result && result.ok) setChosen(`This iPhone now collects from “${result.folder}”.`);
+    else if (result && result.cancelled) setChosen('');
+    else setChosen(`That folder could not be used: ${(result && result.error) || 'no reason given'}`);
+  };
+
   return (
     <View style={s.wrap}>
       <Text style={s.intro}>
         Proposed by agents through the DayFlow folder in Google Drive. Nothing here is on your page
         until you accept it. Agent names are whatever the file says — anyone who can write to that
         folder can use any name — so read before you accept.
-        {inbox.collector ? '' : ' The DayFlow Mac app collects them; this device shows what it has passed on.'}
+        {inbox.collector ? '' : ' Another of your devices collects them; this one shows what it has passed on.'}
       </Text>
 
       <View style={s.statusRow}>
         {inbox.collector ? (
           <Text style={s.status} numberOfLines={2}>
-            {inbox.folder ? `Checking ${inbox.folder} every 15 minutes.` : 'No DayFlow folder yet.'}
+            {inbox.folder
+              ? (inbox.onMac ? `Checking ${inbox.folder} every 15 minutes.` : `Checking “${inbox.folder}” in Files whenever DayFlow is opened.`)
+              : 'No DayFlow folder yet.'}
             {check ? `  Last check ${when(check.at)}: ${check.error || `${check.added} new, ${check.rejected} rejected`}.` : ''}
           </Text>
         ) : (
@@ -135,6 +150,26 @@ export default function SuggestedSheet({ inbox, tasks }) {
         </TouchableOpacity>
       </View>
       {sharingLine(inbox) ? <Text style={s.status}>{sharingLine(inbox)}</Text> : null}
+
+      {/* A phone can be given the folder itself, so that nothing waits on a
+          Mac being open. Offered only where the native side exists. */}
+      {inbox.canChoose ? (
+        <View style={s.statusRow}>
+          <Text style={s.status}>
+            {inbox.folder
+              ? 'This iPhone collects proposals itself.'
+              : 'To collect on this iPhone without a Mac: choose the DayFlow folder in Files (Google Drive › DayFlow).'}
+          </Text>
+          <TouchableOpacity
+            onPress={inbox.folder ? inbox.forgetFolder : choose}
+            accessibilityRole="button"
+            accessibilityLabel={inbox.folder ? 'Stop collecting on this iPhone' : 'Choose the DayFlow folder'}
+          >
+            <Text style={s.check}>{inbox.folder ? 'Stop' : 'Choose folder'}</Text>
+          </TouchableOpacity>
+        </View>
+      ) : null}
+      {chosen ? <Text style={s.status} accessibilityRole="alert">{chosen}</Text> : null}
 
       <View style={s.rule} />
 
@@ -174,7 +209,7 @@ export default function SuggestedSheet({ inbox, tasks }) {
 
       {/* The export is written by the Mac, to a folder only the Mac can reach,
           so the switch is offered only there. */}
-      {inbox.collector ? (
+      {inbox.onMac ? (
       <View style={s.exportBox}>
         <View style={s.statusRow}>
           <Text style={s.exportTitle}>Write my tasks to Google Drive</Text>

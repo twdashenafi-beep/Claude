@@ -226,7 +226,7 @@ export function databaseLine(address) {
 // phone on which it had not worked showed no tab and no reason: build 52 was
 // installed, the tab was not there, and nothing on the device could say why.
 // This is the line that says it.
-export function suggestionsLine({ sharing, shareFault, collector, count } = {}) {
+export function suggestionsLine({ sharing, shareFault, collector, count, onMac = true } = {}) {
   const n = Number(count) || 0;
   const held = `${n} agent ${n === 1 ? 'suggestion' : 'suggestions'}`;
   if (sharing === 'ok') {
@@ -239,7 +239,7 @@ export function suggestionsLine({ sharing, shareFault, collector, count } = {}) 
     return `Agent suggestions could not be shared — the server said “${String(shareFault || 'nothing').slice(0, 160)}”`;
   }
   if (sharing === 'idle') return 'Agent suggestions have not been asked for yet';
-  return collector ? `${held}, kept on this Mac because sync is off` : '';
+  return collector ? `${held}, kept on this ${onMac ? 'Mac' : 'iPhone'} because sync is off` : '';
 }
 
 // What to say when dictation stops badly.

@@ -200,7 +200,7 @@ ok('none of them is on its page before a tap', !/refinery/i.test(text) && !/term
 await openSuggested(phone);
 text = await body(phone);
 ok('each is shown with its agent and deal', /from deal-bot/.test(text) && /Djibouti diesel/.test(text));
-ok('the phone says the Mac is the collector', /The DayFlow Mac app collects them/.test(text));
+ok('the phone says another device is the collector', /Another of your devices collects them/.test(text));
 ok('and offers no switch to write tasks to Google Drive', !/Write my tasks to Google Drive/.test(text));
 
 await phone.getByLabel('Accept: call the refinery about Q1 volumes').click();
