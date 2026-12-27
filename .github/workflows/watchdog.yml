@@ -69,17 +69,30 @@ jobs:
             echo "bad=" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          # The REST root answers 200 with a valid key on a live project. A
-          # paused one does not answer at all. The key is a publishable one and
-          # is never printed: only the status code is.
+          # A real query against a real table, which is what the keepalive
+          # workflow asks and what a live project answers 200 to.
+          #
+          # This asked for the REST root, /rest/v1/, on the belief that a live
+          # project answers 200 there. It does not: with the apikey header
+          # alone the root answers 401 by design, so this reported a healthy
+          # project as broken every week from the day it was written. The
+          # issue it opened then silenced the watchdog for two months, during
+          # which a real failure — the support page, which Apple requires
+          # reachable — went unreported.
+          #
+          # The key is a publishable one and is never printed: only the code.
           code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 30 \
-            -H "apikey: $KEY" "$URL/rest/v1/" || echo "000")
+            -H "apikey: $KEY" "$URL/rest/v1/tasks?select=id&limit=1" || echo "000")
           echo "sync answered $code"
-          if [ "$code" = "200" ]; then
-            echo "bad=" >> "$GITHUB_OUTPUT"
-          else
-            echo "bad=- the sync project answered $code, which a paused or deleted project does" >> "$GITHUB_OUTPUT"
-          fi
+          # Said as what came back rather than as a diagnosis. A 401 is a
+          # refused key, a 404 is a table that is not there, and no answer at
+          # all is the paused project — three different places to look, and
+          # guessing between them sent somebody to the wrong one.
+          case "$code" in
+            200) echo "bad=" >> "$GITHUB_OUTPUT" ;;
+            000) echo "bad=- the sync project did not answer at all, which a paused project does" >> "$GITHUB_OUTPUT" ;;
+            *)   echo "bad=- the sync project answered $code" >> "$GITHUB_OUTPUT" ;;
+          esac
 
       - name: Say so, once
         if: steps.pages.outputs.bad != '' || steps.sync.outputs.bad != ''
@@ -94,8 +107,25 @@ jobs:
               owner: context.repo.owner, repo: context.repo.repo,
               state: 'open', labels: label,
             });
+            const found = [process.env.PAGES_BAD, process.env.SYNC_BAD]
+              .filter(Boolean).join('\n').trim();
+            const mark = '<!-- watchdog:' + Buffer.from(found).toString('base64').slice(0, 60) + ' -->';
+
             if (open.data.length > 0) {
-              core.info(`already reported in #${open.data[0].number}`);
+              const issue = open.data[0];
+              // Something else has broken while this one was open. Saying
+              // nothing is how a real failure went unheard for two months
+              // behind a report that turned out to be wrong.
+              if (!String(issue.body || '').includes(mark)) {
+                await github.rest.issues.createComment({
+                  owner: context.repo.owner, repo: context.repo.repo,
+                  issue_number: issue.number,
+                  body: `The weekly check now finds something different:\n\n${found}\n\n${mark}`,
+                });
+                core.info(`a different failure, added to #${issue.number}`);
+              } else {
+                core.info(`already reported in #${issue.number}`);
+              }
               return;
             }
             const body = [
@@ -105,9 +135,13 @@ jobs:
               process.env.SYNC_BAD,
               '',
               '---',
-              'If the sync project is the one that failed, it has most likely been',
-              'paused for inactivity — a free Supabase project is, after a stretch',
-              'with no traffic. Opening it in the Supabase dashboard resumes it.',
+              'Where to look, by what came back. No answer at all is a paused',
+              'project — open it in the Supabase dashboard to resume it. A 401 is',
+              'a key the project refused. A 404 is a table that is not there. A',
+              '5xx from a page is usually GitHub Pages having a moment; check it',
+              'again before chasing it.',
+              '',
+              mark,
               '',
               'Close this issue once it is dealt with; nothing else is reported',
               'while it is open.',
