@@ -253,7 +253,7 @@ more than one instance they want moving to Redis or the database, or each
 instance will happily grant the full quota.
 
 Sizing the ceiling is arithmetic you should do before shipping: multiply your
-expected daily requests by the per-request cost of the model in `api-server.js`
+expected daily requests by the per-request cost of the model in `api-server.mjs`
 and decide what you are willing to lose in a bad week. If DayFlow ever charges
 users, the AI features are the line item that scales with usage.
 

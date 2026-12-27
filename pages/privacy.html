@@ -32,11 +32,19 @@
   </p>
 
   <p>
-    That is the complete list. There is no analytics, no advertising, no tracking,
-    no third-party SDK collecting anything, and no profile built about you.
+    That is the complete list of what reaches a server of ours. There is no
+    analytics, no advertising, no tracking, no third-party SDK collecting
+    anything, and no profile built about you.
+  </p>
+  <p>
+    Two switches can put task content somewhere readable, and both are off
+    until you turn them on: the Google Drive export and
+    <strong>Summarise my day</strong>. Both are described under
+    <a href="#permissions">what the app asks permission for</a>, and neither
+    sends anything while it is off.
   </p>
 
-  <h2>What the app asks permission for</h2>
+  <h2 id="permissions">What the app asks permission for</h2>
   <p>
     DayFlow asks for three things, each only at the moment you use the feature
     that needs it, and each used for nothing else.
@@ -115,10 +123,29 @@
     voice notes — to a file in that folder every time your tasks change.
     <strong>That file is not encrypted.</strong> It is stored by Google under
     Google's privacy policy rather than this one, and anyone and any program
-    you have given access to that folder can read it. This is the one place
-    DayFlow puts your tasks somewhere readable without you saving a file by
-    hand, which is why it is a switch and why it starts off. Turning it off
-    stops the writing; it does not remove the file already there.
+    you have given access to that folder can read it. This is one of the two
+    places DayFlow puts your tasks somewhere readable without you saving a file
+    by hand — the daily summary below is the other — which is why both are
+    switches and why both start off. Turning it off stops the writing; it does not remove the file already there.
+  </p>
+  <p>
+    The Today page has a switch labelled <strong>Summarise my day</strong>,
+    off unless you turn it on. It appears only if you have set up a DayFlow API
+    server of your own; if you have not — which is the case for the App Store
+    and web versions unless you go and do it — the switch is not there and none
+    of what follows happens. While it is on, opening that page sends
+    the titles of the tasks shown on it to the DayFlow API server — a server you
+    run yourself, with your own Anthropic key — which passes them to Anthropic's
+    Claude API and gets back a sentence or two about the shape of the day. What
+    travels is the title, which of the four lists it came from, a time if you set
+    one, and the first name of anybody who owes you something, plus a count of
+    how much you finished. Notes, voice notes and everything else about a
+    task stay on the device. <strong>Those titles travel readable,
+    not as ciphertext</strong>, and once they reach Anthropic they are handled
+    under Anthropic's privacy policy rather than this one. Nothing is sent while
+    the switch is off, and nothing is sent if that server has no key — the page
+    says so instead, and the rest of the briefing is still worked out on the
+    device as it always was.
   </p>
   <p>
     <strong>Notifications</strong> are scheduled on the device by the device.
