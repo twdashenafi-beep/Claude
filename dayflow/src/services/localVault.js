@@ -9,6 +9,7 @@ const LOCAL_KEYS = [
   '@dayflow_agent_inbox',   // encrypted agent suggestions, Mac app only
   '@dayflow_agent_inbox_unreadable',
   '@dayflow_agent_export',  // whether the Drive export is switched on
+  '@dayflow_ai_summary',    // whether the AI briefing summary is switched on
 ];
 
 export async function clearVaultData() {
